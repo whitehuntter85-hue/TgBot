@@ -1,25 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-AURA REMOTE RUNNER  v3  (single file, Telegram remote terminal + live mirror)
-
-Ek hi file me:  real bash shell  ->  Telegram  (live mirror)
-                file upload  /  file download (bade file ke parts bhi)
-                multi session, ctrl-c / ctrl-d, auto restart friendly
-
-ENV (sab optional, sirf pehle do zaroori):
-  BOT_TOKEN     BotFather ka token                (required)
-  OWNER_ID      123456789   ya   111,222           (required)
-  WORKDIR       sessions ka ghar (default: /data agar hai, warna ~/aura)
-  SHELL_BIN     default /bin/bash
-  SANDBOX       1 = file transfer sirf WORKDIR ke andar (default 0 = full)
-  MAX_UPLOAD_MB default 20   (Telegram bot download limit)
-  SPLIT_MB      default 45   (isse bada file parts me jayega)
-  FLUSH_SEC     default 1.2  (live mirror update interval)
-
-Run:  pip install -r requirements.txt   &&   python3 remot_bot_v3.py
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -54,11 +32,8 @@ from telegram.ext import (
     filters,
 )
 
-# ===============================================================
-# CONFIG
-# ===============================================================
 
-BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "9034993002:AAFJcKz_QEkiGXPLUnpDUlfl5eanojXihyQ").strip()
+BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "9261034461:AAGEP5-qPnkj88jm8vOlYlxx6up2NbO-iKM").strip()
 
 _owners = re.split(r"[,;\s]+", (os.environ.get("OWNER_ID") or "8047797327").strip())
 OWNER_IDS = sorted({int(x) for x in _owners if x.isdigit()})
@@ -89,9 +64,7 @@ log = logging.getLogger("aura")
 
 BOT = None                    # type: ignore[assignment]  # global Bot instance
 
-# ===============================================================
-# ANSI / text helpers
-# ===============================================================
+
 
 _RE_OSC = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 _RE_CSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -202,9 +175,6 @@ async def reply_block(update: Update, text: str):
     await send_block(update.effective_chat.id, text)
 
 
-# ===============================================================
-# SESSION (pty backed real shell)
-# ===============================================================
 
 SESSIONS: dict = {}
 ACTIVE: dict = {}
@@ -450,9 +420,6 @@ def active_or_none(chat_id: int) -> Optional[TermSession]:
     return None
 
 
-# ===============================================================
-# PATH / FILE helpers
-# ===============================================================
 
 def resolve_path(raw: str, base: Path) -> Path:
     raw = (raw or "").strip().strip('"').strip("'")
@@ -557,10 +524,6 @@ def safe_extract(zip_path: Path, dest: Path):
         z.extractall(dest)
 
 
-# ===============================================================
-# HELP / KEYBOARD
-# ===============================================================
-
 HELP = (
     "🚀 AURA REMOTE RUNNER v3\n"
     "Telegram se seedha apni machine ka terminal.\n"
@@ -629,10 +592,6 @@ BOT_COMMANDS = [
 ]
 
 
-# ===============================================================
-# GUARD
-# ===============================================================
-
 def authorized(update: Update) -> bool:
     user = update.effective_user
     return bool(user and user.id in OWNER_IDS)
@@ -645,10 +604,6 @@ def deny(update: Update, msg: str = "Aap owner nahi ho."):
 def join_args(args) -> str:
     return " ".join(args) if args else ""
 
-
-# ===============================================================
-# COMMANDS — basics
-# ===============================================================
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
@@ -677,10 +632,6 @@ async def cmd_ping(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ms = int((time.time() - t0) * 1000)
         await tg(lambda: msg.edit_text(f"🏓 pong  •  {ms} ms  •  v3"))
 
-
-# ===============================================================
-# COMMANDS — sessions
-# ===============================================================
 
 async def cmd_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
@@ -746,10 +697,6 @@ async def cmd_killall(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await kill_session(SESSIONS[n])
     await reply(update, "🛑 sab sessions band" if names else "koi session nahi tha")
 
-
-# ===============================================================
-# COMMANDS — shell
-# ===============================================================
 
 async def cmd_sh(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
@@ -829,10 +776,6 @@ async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE):
     sess.mirror_id = None
     await reply(update, "🧹 screen clear")
 
-
-# ===============================================================
-# COMMANDS — files
-# ===============================================================
 
 async def cmd_get(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """<-- yahi 'file download option' hai."""
@@ -994,12 +937,6 @@ async def cmd_mkdir(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await reply(update, f"📂 bana: {target}")
     except Exception as e:  # noqa: BLE001
         await reply(update, f"❌ {e}")
-
-
-# ===============================================================
-# COMMANDS — python / pip
-# ===============================================================
-
 async def cmd_py(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
         return await deny(update)
@@ -1043,11 +980,6 @@ async def cmd_pipreq(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:  # noqa: BLE001
         await reply(update, f"❌ {e}")
 
-
-# ===============================================================
-# COMMANDS — system
-# ===============================================================
-
 async def cmd_sysinfo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
         return await deny(update)
@@ -1088,11 +1020,6 @@ async def cmd_restart(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:  # noqa: BLE001
         await reply(update, f"❌ restart fail: {e}  (systemd ho to khud restart ho jaayega)")
 
-
-# ===============================================================
-# TEXT / FILES handlers
-# ===============================================================
-
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not authorized(update):
         return
@@ -1104,7 +1031,6 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         sess.run_line(text)
     except Exception as e:  # noqa: BLE001
         await reply(update, f"❌ {e}")
-
 
 async def on_unknown_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Bot command nahi mila -> seedha shell line maan lo.
@@ -1173,12 +1099,6 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await reply(update, f"🖼 saved: {dest}\n/get {dest} se wapas mil jaayega")
     except Exception as e:  # noqa: BLE001
         await reply(update, f"❌ {e}")
-
-
-# ===============================================================
-# MAIN
-# ===============================================================
-
 async def post_init(app: Application):
     global BOT
     BOT = app.bot
@@ -1274,7 +1194,6 @@ def main():
 
     log.info("AURA Remote Runner v3 polling…")
     app.run_polling(drop_pending_updates=True, allowed_updates=Update.ALL_TYPES)
-
 
 if __name__ == "__main__":
     main()
